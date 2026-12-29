@@ -1,0 +1,41 @@
+name: Publish Hudou release
+
+# The private Hudou repo builds the signed APK and pushes it here together with
+# version.txt. This workflow turns that push into a Release with the APK
+# attached, so the download link stays the same shape for every version.
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - "Hudou.apk"
+      - "version.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < version.txt)"
+          if [ -z "$VERSION" ]; then
+            echo "version.txt is empty" >&2
+            exit 1
+          fi
+          TAG="v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "Hudou.apk" --clobber
+          else
+            gh release create "$TAG" "Hudou.apk" \
+              --title "Hudou $VERSION" \
+              --notes "هدوء $VERSION — نسخة موقعة. ثبّتها فوق النسخة السابقة، وبياناتك تبقى."
+          fi
